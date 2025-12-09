@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DPPH 試紙抗自由基分析 - 數據輸入版</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 設定字體為 Inter */
+        html { font-family: 'Inter', sans-serif; }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+            text-align: center;
+        }
+        /* 數學公式樣式 */
+        .formula-box {
+            background-color: #f7f7f9;
+            border-left: 4px solid #3b82f6;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            /* 移除 monospace 字體，以符合使用者不編碼的要求 */
+            overflow-x: auto;
+        }
+        .formula-box p {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-8 bg-white p-6 rounded-xl shadow-lg">
+            <h1 class="text-3xl font-bold text-indigo-700">DPPH 抗自由基試紙分析儀 (數據輸入)</h1>
+            <p class="mt-2 text-gray-600">請輸入各組測量到的 CIE L*, a*, b* 定量值，以及樣品的名稱和濃度，然後點擊「執行分析」。</p>
+        </header>
+
+        <!-- 輸入數據表格區域 -->
+        <section id="input-data" class="mb-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">1. 輸入 CIE LAB 數據與樣品資訊</h2>
+            <div id="data-input-container" class="bg-white p-6 rounded-xl shadow-lg overflow-x-auto">
+                <!-- 數據輸入表單將由 JavaScript 渲染至此 -->
+            </div>
+            
+            <div class="mt-6 flex flex-col sm:flex-row justify-center space-y-4 sm:space-y-0 sm:space-x-4">
+                <button id="add-sample-btn" class="px-6 py-3 bg-gray-200 text-gray-800 font-bold text-md rounded-lg shadow-md hover:bg-gray-300 transition duration-150">
+                    + 新增樣品濃度點
+                </button>
+                <button id="run-analysis-btn" class="px-8 py-3 bg-indigo-600 text-white font-bold text-lg rounded-lg shadow-md hover:bg-indigo-700 transition duration-150">
+                    執行分析並計算結果
+                </button>
+            </div>
+        </section>
+
+        <!-- 結果顯示區域 -->
+        <section id="results" class="mb-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">2. 計算結果與 DPPH 清除率</h2>
+            <div id="calculation-summary" class="bg-indigo-50 p-4 rounded-lg shadow-inner mb-6 text-indigo-800 hidden">
+                <!-- 基準計算摘要將顯示在此 -->
+            </div>
+            <div id="results-table-container" class="bg-white p-6 rounded-xl shadow-lg overflow-x-auto min-h-24 flex items-center justify-center">
+                <p class="text-gray-500">點擊「執行分析」以顯示結果。</p>
+                <!-- 最終結果將由 JavaScript 渲染至此 -->
+            </div>
+            <div id="download-container" class="mt-4 flex justify-center hidden">
+                <button id="download-csv-btn" class="px-6 py-3 bg-green-600 text-white font-bold text-md rounded-lg shadow-md hover:bg-green-700 transition duration-150 flex items-center">
+                    <!-- Icon for download -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L10 11.586l2.293-2.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        <path fill-rule="evenodd" d="M10 2a1 1 0 011 1v7a1 1 0 11-2 0V3a1 1 0 011-1z" clip-rule="evenodd" />
+                    </svg>
+                    下載分析結果 (CSV)
+                </button>
+            </div>
+        </section>
+
+        <!-- 計算公式區域 -->
+        <section id="formulas" class="mt-12 mb-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">3. 核心計算公式</h2>
+            <div class="space-y-6">
+                <!-- 公式 1: CIE ΔE 色差計算 -->
+                <div>
+                    <h3 class="text-lg font-medium text-gray-700 mb-2">3.1. CIE $ \Delta E$ 色差值 (與 DPPH 紫色組比較)</h3>
+                    <p class="text-gray-600 text-sm">此值代表樣品反應後顏色與未反應的 DPPH 參照點 (Ref) 的顏色差異，用於衡量 DPPH 的清除程度。</p>
+                    <div class="formula-box">
+                        <p>$$ \Delta E_{Sample} = \sqrt{(L_{Sample} - L_{Ref})^2 + (a_{Sample}^* - a_{Ref}^*)^2 + (b_{Sample}^* - b_{Ref}^*)^2} $$</p>
+                    </div>
+                </div>
+
+                <!-- 公式 2: 校正 ΔE 計算 (使用標準總和符號) -->
+                <div>
+                    <h3 class="text-lg font-medium text-gray-700 mb-2">3.2. 校正 $\Delta E$ ($\Delta E_{\text{Corrected}}$)</h3>
+                    <p class="text-gray-600 text-sm">透過除以空白試紙組的平均 $\Delta E$，以校正光線、相機或底層差異造成的系統誤差。</p>
+                    <div class="formula-box">
+                        <p>$$ \Delta E_{\text{Corrected, Sample}} = \frac{\Delta E_{Sample}}{\Delta E_{\text{Blank, avg}}} $$</p>
+                        <p>其中，$\Delta E_{\text{Blank, avg}}$（空白試紙組平均 $\Delta E$）定義為：</p>
+                        <p>$$ \Delta E_{\text{Blank, avg}} = \frac{1}{n} \sum_{i=1}^{n} \Delta E_{\text{Blank}, i} $$</p>
+                        <p class="text-xs mt-1 text-gray-500">（$n$ 為空白試紙組的測量次數）</p>
+                    </div>
+                </div>
+                
+                <!-- 公式 3: DPPH 清除率計算 -->
+                <div>
+                    <h3 class="text-lg font-medium text-gray-700 mb-2">3.3. DPPH 清除率百分比 (%)</h3>
+                    <p class="text-gray-600 text-sm">將樣品的校正 $\Delta E$ 相對於維生素C對照組 (VC Control，視為 $100\%$ 清除率) 進行歸一化。</p>
+                    <div class="formula-box">
+                        <p>$$ \text{Scavenging Rate} (\%) = \frac{\Delta E_{\text{Corrected, Sample}}}{\Delta E_{\text{Corrected, VC}}} \times 100\% $$</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- 分析方法與 ISO/IEC 17025 註釋 -->
+        <section class="mt-12 p-6 bg-gray-100 rounded-xl shadow-inner">
+            <h3 class="text-xl font-semibold text-gray-700 mb-3">4. 分析化學與 ISO/IEC 17025 考量</h3>
+            <ul class="list-disc list-inside space-y-2 text-gray-600 text-sm">
+                <li>**色差 ($\Delta E$) 作為定量指標**：使用 CIE LAB 空間計算的 $\Delta E$ 代表顏色變化的總量，與傳統吸光度法 (Absorbance) 具備相似的定量能力，適合微量分析。</li>
+                <li>**空白校正 ($\Delta E_{Blank, avg}$)**：透過將各組 $\Delta E$ 除以空白試紙組的平均 $\Delta E$，模擬內部標準或基準校正，有效減少因手機拍照角度、光源不均等環境變因造成的批次間差異，此為確保測量結果可靠性 (ISO/IEC 17025 要求的有效性) 的關鍵步驟。</li>
+                <li>**對照組 (維生素 C)**：$0.1 \text{ mg/mL}$ 維生素 C 作為 $100\%$ 清除率對照組，確保清除率計算的相對性與可比性，是品質管制 (QC) 的重要環節。</li>
+                <li>**數據處理**：所有數值均保留三位小數，符合精確報告的要求。</li>
+            </ul>
+        </section>
+    </div>
+
+    <script>
+        // Store last results for CSV download
+        let lastResults = []; 
+
+        // 固定對照組數據 (不包含樣品)
+        const FIXED_CONTROL_DATA = [
+            { id: "blank1", name: "空白試紙組 (前端)", type: "Blank", L: 49.8, a: -1.6, b: 3.2, concentration: NaN },
+            { id: "blank2", name: "空白試紙組 (後端)", type: "Blank", L: 49.8, a: -1.6, b: 3.2, concentration: NaN },
+            { id: "dpph_ref", name: "DPPH紫色組 (未反應)", type: "Reference", L: 45.8, a: 2.3, b: 0.8, concentration: NaN },
+            { id: "vc_control", name: "維生素C (0.1 mg/mL)", type: "VC_Control", L: 37.6, a: 2.3, b: 5.4, concentration: 0.1 },
+        ];
+
+        // 初始樣品數據 (可增減)
+        let sampleData = [
+            { id: `sample_${crypto.randomUUID()}`, name: "樣品A", type: "Sample", L: 44.3, a: 2.8, b: 2.3, concentration: 0.005 },
+            { id: `sample_${crypto.randomUUID()}`, name: "樣品A", type: "Sample", L: 41.8, a: 2.6, b: 4.1, concentration: 0.01 },
+            { id: `sample_${crypto.randomUUID()}`, name: "樣品A", type: "Sample", L: 40.0, a: 3.7, b: 3.9, concentration: 0.02 },
+            { id: `sample_${crypto.randomUUID()}`, name: "樣品A", type: "Sample", L: 38.5, a: 2.4, b: 6.7, concentration: 0.05 },
+            { id: `sample_${crypto.randomUUID()}`, name: "樣品A", type: "Sample", L: 37.8, a: 2.4, b: 6.4, concentration: 0.1 },
+        ];
+        
+        let sampleCounter = 6;
+
+
+        /**
+         * 新增一個空白樣品濃度點到 sampleData 陣列並重新渲染
+         */
+        function addSample() {
+            sampleData.push({
+                id: `sample_${crypto.randomUUID()}`, 
+                name: `新樣品 ${sampleCounter}`, 
+                type: "Sample", 
+                L: 0, a: 0, b: 0, 
+                concentration: 0.01 // 預設濃度
+            });
+            sampleCounter++;
+            renderInputTable();
+        }
+
+        /**
+         * 從 sampleData 陣列中移除指定的樣品並重新渲染
+         */
+        function removeSample(id) {
+            sampleData = sampleData.filter(item => item.id !== id);
+            renderInputTable();
+        }
+
+        /**
+         * 讀取所有輸入欄位的值，並組合成數據結構
+         */
+        function readInputData() {
+            // 從 DOM 讀取固定組的數據
+            const fixedData = FIXED_CONTROL_DATA.map(item => {
+                const L = parseFloat(document.getElementById(`${item.id}_L`).value);
+                const a = parseFloat(document.getElementById(`${item.id}_a`).value);
+                const b = parseFloat(document.getElementById(`${item.id}_b`).value);
+
+                if (isNaN(L) || isNaN(a) || isNaN(b)) {
+                    throw new Error(`[${item.name}] 的 CIE L*, a*, b* 欄位有誤，請輸入有效數字。`);
+                }
+                
+                return { ...item, L, a, b };
+            });
+
+            // 從 DOM 讀取動態樣品組的數據
+            const sampleRows = document.querySelectorAll('.sample-row');
+            const dynamicSampleData = Array.from(sampleRows).map(row => {
+                const id = row.dataset.id;
+                
+                const L = parseFloat(row.querySelector(`#${id}_L`).value);
+                const a = parseFloat(row.querySelector(`#${id}_a`).value);
+                const b = parseFloat(row.querySelector(`#${id}_b`).value);
+                
+                const concentration = parseFloat(row.querySelector(`#${id}_conc`).value);
+                const name = row.querySelector(`#${id}_name`).value.trim();
+
+                // 檢查數據有效性
+                if (isNaN(L) || isNaN(a) || isNaN(b)) {
+                    throw new Error(`[${name || '未知樣品'}] 的 CIE L*, a*, b* 欄位有誤，請輸入有效數字。`);
+                }
+                if (name === '') {
+                    throw new Error(`樣品名稱不可為空。`);
+                }
+                if (isNaN(concentration) || concentration <= 0) {
+                    throw new Error(`[${name}] 的濃度欄位無效，請輸入大於 0 的數字。`);
+                }
+
+                return {
+                    id: id,
+                    name: name,
+                    type: 'Sample',
+                    L: L,
+                    a: a,
+                    b: b,
+                    concentration: concentration 
+                };
+            });
+            
+            // 將固定數據和樣品數據合併
+            return [...fixedData, ...dynamicSampleData];
+        }
+
+        /**
+         * 執行核心計算邏輯
+         */
+        function calculateDPPHScavenging(data) {
+            const ref = data.find(d => d.type === 'Reference');
+            if (!ref) {
+                console.error("DPPH Reference group not found.");
+                return { results: [], deltaEBlankAvg: 0, deltaEVcControl: 0 };
+            }
+
+            const refL = ref.L;
+            const refA = ref.a;
+            const refB = ref.b;
+            
+            // 步驟 1: 計算所有組別與 DPPH 參照點的 ΔE 色差值
+            const calculatedData = data.map(item => {
+                const deltaL = item.L - refL;
+                const deltaA = item.a - refA;
+                const deltaB = item.b - refB;
+
+                // ΔE = sqrt((ΔL)^2 + (Δa*)^2 + (Δb*)^2)
+                const deltaE = Math.sqrt(deltaL * deltaL + deltaA * deltaA + deltaB * deltaB);
+
+                return {
+                    ...item,
+                    deltaE: deltaE,
+                };
+            });
+
+            // 步驟 2: 計算空白試紙組 (Blank) 的平均 ΔE 作為校正基準 (ΔE_Blank, avg)
+            const blankDeltaEs = calculatedData
+                .filter(item => item.type === 'Blank')
+                .map(item => item.deltaE);
+
+            if (blankDeltaEs.length === 0) {
+                 throw new Error("找不到空白試紙組數據，無法進行光線校正。");
+            }
+
+            const deltaEBlankAvg = blankDeltaEs.reduce((sum, current) => sum + current, 0) / blankDeltaEs.length;
+
+            if (deltaEBlankAvg === 0) {
+                 throw new Error("空白試紙組的平均 ΔE 為零，無法進行除法校正。請檢查輸入數據。");
+            }
+
+            // 步驟 3: 計算校正 ΔE (ΔE_Corrected)
+            const correctedData = calculatedData.map(item => ({
+                ...item,
+                // 校正 ΔE = ΔE / ΔE_Blank, avg
+                deltaECorrected: item.deltaE / deltaEBlankAvg
+            }));
+
+            // 步驟 4: 提取 0.1 mg/mL 維生素 C 對照組的校正 ΔE 作為 100% 清除率的基準 (ΔE_VC_Control)
+            const vcControl = correctedData.find(d => d.type === 'VC_Control');
+            const deltaEVcControl = vcControl ? vcControl.deltaECorrected : 0;
+            
+            if (deltaEVcControl === 0) {
+                 throw new Error("維生素C對照組的校正 ΔE 為零，無法計算清除率。請檢查輸入數據。");
+            }
+
+
+            // 步驟 5: 計算 DPPH 清除率 (%)
+            const finalResults = correctedData.map(item => {
+                let scavengingRate = NaN; // Default to NaN for Blank/Reference initially
+                
+                // 清除率只針對樣品和 VC 對照組計算
+                if (item.type === 'Sample' || item.type === 'VC_Control') {
+                    // 清除率 (%) = (ΔE_Corrected, Sample / ΔE_Corrected, VC) * 100%
+                    scavengingRate = (item.deltaECorrected / deltaEVcControl) * 100;
+                    
+                    // VC Control is 100% by definition
+                    if (item.type === 'VC_Control') {
+                        scavengingRate = 100.000;
+                    }
+                }
+                
+                // DPPH Purple group should be 0%
+                if (item.type === 'Reference') {
+                    scavengingRate = 0.000; 
+                }
+                
+                // 確保清除率不超過 100% (實驗誤差造成)
+                if (scavengingRate > 100) {
+                     scavengingRate = 100.000;
+                }
+
+                return {
+                    ...item,
+                    scavengingRate: scavengingRate,
+                    refL, refA, refB // Include Ref values for context
+                };
+            });
+
+            return {
+                results: finalResults,
+                deltaEBlankAvg: deltaEBlankAvg,
+                deltaEVcControl: deltaEVcControl
+            };
+        }
+
+        /**
+         * 渲染輸入數據表格 (包含輸入欄位)
+         */
+        function renderInputTable() {
+            const container = document.getElementById('data-input-container');
+            
+            // 讀取當前表格中的樣品名稱/濃度/CIE值，以確保重新渲染時保留用戶輸入
+            const currentInputs = {};
+            // 從 DOM 讀取當前值 (如果元素存在)
+            const allInputs = document.querySelectorAll('#data-input-container input');
+            allInputs.forEach(input => {
+                const [id, field] = input.id.split('_');
+                if (!currentInputs[id]) {
+                    currentInputs[id] = {};
+                }
+                currentInputs[id][field] = input.value;
+            });
+
+            // 如果 currentInputs 中沒有，則使用 item 的預設值
+            const getDefaultValue = (item, field) => {
+                if (currentInputs[item.id] && currentInputs[item.id][field] !== undefined) {
+                    return currentInputs[item.id][field];
+                }
+                if (field === 'L' || field === 'a' || field === 'b') {
+                    return item[field].toFixed(1);
+                }
+                return item[field] !== undefined && !isNaN(item[field]) ? item[field] : '';
+            };
+
+
+            let html = `
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tl-lg">組別 / 樣品</th>
+                            <th scope="col" class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">濃度 (mg/mL)</th>
+                            <th scope="col" class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">L*</th>
+                            <th scope="col" class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">a*</th>
+                            <th scope="col" class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tr-lg">b*</th>
+                            <th scope="col" class="px-1 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+            `;
+
+            const fullData = [...FIXED_CONTROL_DATA, ...sampleData];
+
+            fullData.forEach(item => {
+                const isRef = item.type === 'Reference';
+                const isBlank = item.type === 'Blank';
+                const isVC = item.type === 'VC_Control';
+                const isSample = item.type === 'Sample';
+                
+                // 取得當前或預設值
+                const current = { 
+                    L: getDefaultValue(item, 'L'),
+                    a: getDefaultValue(item, 'a'),
+                    b: getDefaultValue(item, 'b'),
+                    name: getDefaultValue(item, 'name'),
+                    concentration: getDefaultValue(item, 'concentration')
+                };
+
+                const concentrationDisplay = isVC ? item.concentration.toFixed(3) : '-';
+                
+                let rowClass = 'hover:bg-gray-50';
+                if (isRef) rowClass = 'bg-purple-100 font-semibold text-purple-800';
+                if (isBlank) rowClass = 'bg-yellow-50 text-yellow-800';
+                if (isVC) rowClass = 'bg-green-50 text-green-800';
+                if (isSample) rowClass += ' sample-row'; // 用於 readInputData 查詢
+
+                // 輸入欄位共用樣式
+                const inputClass = "w-full text-center border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-1";
+                
+                // 決定名稱欄位內容
+                let nameContent;
+                if (isSample) {
+                    nameContent = `
+                        <input type="text" id="${item.id}_name" value="${current.name}" class="${inputClass} font-medium text-gray-900" required>
+                    `;
+                } else {
+                    nameContent = `<span class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900">${item.name}</span>`;
+                }
+                
+                // 決定濃度欄位內容
+                let concentrationContent;
+                if (isSample) {
+                    concentrationContent = `
+                        <input type="number" step="0.001" min="0.001" id="${item.id}_conc" value="${current.concentration}" class="${inputClass} text-xs" required>
+                    `;
+                } else {
+                    concentrationContent = `<span class="px-3 py-2 whitespace-nowrap text-sm">${concentrationDisplay}</span>`;
+                }
+                
+                // 決定操作欄位內容
+                let actionContent;
+                if (isSample) {
+                    actionContent = `
+                        <button onclick="removeSample('${item.id}')" class="text-red-500 hover:text-red-700 text-sm font-medium transition duration-150 p-1 rounded-md">
+                            刪除
+                        </button>
+                    `;
+                } else {
+                    actionContent = '-';
+                }
+
+
+                html += `
+                    <tr class="${rowClass}" data-id="${item.id}">
+                        <td class="px-1 py-2 whitespace-nowrap text-sm">${nameContent}</td>
+                        <td class="px-1 py-2 whitespace-nowrap text-sm text-center">${concentrationContent}</td>
+                        <td class="px-1 py-2 whitespace-nowrap text-sm text-center">
+                            <input type="number" step="0.1" id="${item.id}_L" value="${current.L}" class="${inputClass}" required>
+                        </td>
+                        <td class="px-1 py-2 whitespace-nowrap text-sm text-center">
+                            <input type="number" step="0.1" id="${item.id}_a" value="${current.a}" class="${inputClass}" required>
+                        </td>
+                        <td class="px-1 py-2 whitespace-nowrap text-sm text-center">
+                            <input type="number" step="0.1" id="${item.id}_b" value="${current.b}" class="${inputClass}" required>
+                        </td>
+                        <td class="px-1 py-2 whitespace-nowrap text-sm text-center">${actionContent}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                    </tbody>
+                </table>
+            `;
+            container.innerHTML = html;
+        }
+
+        /**
+         * 渲染結果表格
+         */
+        function renderResultsTable(data, summary) {
+            const container = document.getElementById('results-table-container');
+            const summaryDiv = document.getElementById('calculation-summary');
+            const downloadContainer = document.getElementById('download-container');
+            
+            // 顯示摘要
+            summaryDiv.classList.remove('hidden');
+            downloadContainer.classList.remove('hidden');
+
+            // 渲染摘要
+            const refData = data.find(d => d.type === 'Reference');
+            summaryDiv.innerHTML = `
+                <p class="font-bold">DPPH 紫色組 (參照點) L, a, b*: ${refData.L.toFixed(3)}, ${refData.a.toFixed(3)}, ${refData.b.toFixed(3)}</p>
+                <p>空白試紙組平均 $\Delta E$ (校正基準): <span class="font-mono text-lg">${summary.deltaEBlankAvg.toFixed(3)}</span></p>
+                <p>$0.1 \text{ mg/mL}$ 維生素C對照組校正 $\Delta E$ (100% 基準): <span class="font-mono text-lg">${summary.deltaEVcControl.toFixed(3)}</span></p>
+            `;
+
+
+            let html = `
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tl-lg">組別 / 樣品</th>
+                            <th scope="col" class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">濃度 (mg/mL)</th>
+                            <th scope="col" class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">$\Delta E$ (與紫色組比較)</th>
+                            <th scope="col" class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">校正 $\Delta E$ (除以空白 $\Delta E$)</th>
+                            <th scope="col" class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tr-lg">DPPH 清除率 (%)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+            `;
+
+            data.forEach(item => {
+                // 只顯示 Reference, VC_Control, 和 Sample
+                if (item.type === 'Blank') return;
+
+                const isRef = item.type === 'Reference';
+                const isVC = item.type === 'VC_Control';
+                const concentration = item.concentration !== undefined && !isNaN(item.concentration) ? item.concentration.toFixed(3) : '-';
+                
+                let rowClass = 'hover:bg-gray-50';
+                if (isRef) rowClass = 'bg-purple-100 font-semibold text-purple-800';
+                if (isVC) rowClass = 'bg-green-100 font-semibold text-green-800';
+
+                const scavengingRateText = isRef ? '0.000' : (isNaN(item.scavengingRate) ? '-' : item.scavengingRate.toFixed(3));
+                const deltaECorrectedText = isRef ? '0.000' : (isNaN(item.deltaECorrected) ? '-' : item.deltaECorrected.toFixed(3));
+
+
+                html += `
+                    <tr class="${rowClass}">
+                        <td class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900">${item.name}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-sm text-center">${concentration}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-sm text-center font-mono">${item.deltaE.toFixed(3)}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-sm text-center font-mono">${deltaECorrectedText}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-sm text-center font-bold text-lg">${scavengingRateText}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                    </tbody>
+                </table>
+            `;
+            container.innerHTML = html;
+        }
+
+        /**
+         * 將結果數據轉換為 CSV 格式字串
+         * @param {Array<Object>} results - The calculated results array.
+         * @returns {string} The CSV formatted string.
+         */
+        function convertToCSV(results) {
+            const header = [
+                "組別/樣品名稱", 
+                "類型", 
+                "濃度(mg/mL)", 
+                "原始L*", "原始a*", "原始b*",
+                "DPPH參照點L*", "DPPH參照點a*", "DPPH參照點b*",
+                "DeltaE(與DPPH Ref比較)", 
+                "校正DeltaE(DeltaE/空白Avg)", 
+                "DPPH清除率(%)"
+            ];
+            
+            const csv = [];
+            csv.push(header.join(',')); // Add header row
+
+            // Filter out Blank groups as they are used for calculation, not final results
+            const dataRows = results.filter(item => item.type !== 'Blank');
+
+            dataRows.forEach(item => {
+                const scavengingRate = isNaN(item.scavengingRate) ? '' : item.scavengingRate.toFixed(3);
+                const deltaECorrected = isNaN(item.deltaECorrected) ? '' : item.deltaECorrected.toFixed(3);
+                const concentration = isNaN(item.concentration) ? '' : item.concentration.toFixed(3);
+
+                const row = [
+                    `"${item.name}"`, // Ensure names with commas are quoted
+                    item.type,
+                    concentration,
+                    item.L.toFixed(3), item.a.toFixed(3), item.b.toFixed(3),
+                    item.refL.toFixed(3), item.refA.toFixed(3), item.refB.toFixed(3),
+                    item.deltaE.toFixed(3),
+                    deltaECorrected,
+                    scavengingRate
+                ].join(',');
+                csv.push(row);
+            });
+
+            return csv.join('\n');
+        }
+
+        /**
+         * 處理 CSV 檔案下載
+         */
+        function downloadCSV() {
+            // Note: Cannot use alert() in this environment. Using console log as a fallback for missing data validation.
+            if (lastResults.length === 0) {
+                console.error('請先執行分析以產生結果數據！');
+                // You might replace the download button with a custom message here in a real app.
+                return;
+            }
+
+            const csvString = convertToCSV(lastResults);
+            
+            // Create a Blob from the CSV string
+            const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+            
+            // Create a temporary link element
+            const link = document.createElement('a');
+            
+            // Generate a filename
+            const date = new Date().toISOString().slice(0, 10);
+            link.download = `DPPH_Analysis_Result_${date}.csv`;
+            
+            // Create a URL for the Blob and set the link href
+            const url = URL.createObjectURL(blob);
+            link.href = url;
+            
+            // Append link to the body and trigger click
+            document.body.appendChild(link);
+            link.click();
+            
+            // Clean up: remove the link and revoke the URL
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        // 執行分析的事件處理器
+        function runAnalysis() {
+            const container = document.getElementById('results-table-container');
+            const downloadContainer = document.getElementById('download-container');
+            try {
+                // 1. 讀取輸入數據
+                const inputData = readInputData();
+                
+                // 2. 執行計算
+                const { results, deltaEBlankAvg, deltaEVcControl } = calculateDPPHScavenging(inputData);
+                
+                // 3. 儲存結果並渲染
+                lastResults = results;
+                renderResultsTable(results, { deltaEBlankAvg, deltaEVcControl });
+
+            } catch (error) {
+                const summaryDiv = document.getElementById('calculation-summary');
+                summaryDiv.classList.add('hidden');
+                downloadContainer.classList.add('hidden'); // Hide download button on error
+                container.innerHTML = `<p class="text-red-600 font-bold p-4 bg-red-100 rounded-lg">計算錯誤：${error.message}</p>`;
+                console.error("Calculation failed:", error);
+            }
+        }
+
+        // 頁面載入時：渲染輸入表格並設定事件監聽器
+        window.onload = function() {
+            // 渲染帶有初始值的輸入表格
+            renderInputTable();
+
+            // 設置按鈕事件監聽器
+            document.getElementById('run-analysis-btn').addEventListener('click', runAnalysis);
+            document.getElementById('add-sample-btn').addEventListener('click', addSample);
+            // 設置 CSV 下載事件監聽器
+            document.getElementById('download-csv-btn').addEventListener('click', downloadCSV);
+        };
+
+    </script>
+</body>
+</html>
